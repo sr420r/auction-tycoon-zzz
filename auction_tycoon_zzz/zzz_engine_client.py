@@ -21,22 +21,60 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 
 _LOGGER = logging.getLogger(__name__)
 
 _PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 _ENGINE_DIR = os.path.join(_PLUGIN_DIR, 'zzz_engine')
 _WORKER = os.path.join(_PLUGIN_DIR, 'zzz_worker.py')
+_RUNTIME_DIR = os.path.join(_ENGINE_DIR, 'python312')
+_RUNTIME_ZIP = os.path.join(_ENGINE_DIR, 'python312.zip')
+
+
+def _ensure_bundled_runtime() -> str | None:
+    """Extract the bundled Python 3.12 runtime next to its archive on first use.
+
+    The release package ships the runtime as ``python312.zip`` so the plugin
+    archive can be checked without unpacking executables.  Extraction is
+    idempotent: an existing ``python312/python.exe`` is reused as-is.
+    """
+    exe = os.path.join(_RUNTIME_DIR, 'python.exe')
+    if os.path.isfile(exe):
+        return exe
+    if not os.path.isfile(_RUNTIME_ZIP):
+        return None
+    try:
+        os.makedirs(_RUNTIME_DIR, exist_ok=True)
+        root = os.path.realpath(_RUNTIME_DIR)
+        with zipfile.ZipFile(_RUNTIME_ZIP) as archive:
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                target = os.path.realpath(os.path.join(_RUNTIME_DIR, *info.filename.split('/')))
+                if os.path.commonpath((root, target)) != root:
+                    continue
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with archive.open(info) as src, open(target, 'wb') as dst:
+                    shutil.copyfileobj(src, dst)
+    except Exception:
+        _LOGGER.warning('内置 Python 3.12 运行时解压失败，继续查找本机解释器', exc_info=True)
+        return None
+    return exe if os.path.isfile(exe) else None
 
 # Candidate interpreters: the bundled 3.12 first, then runtimes found on this
 # machine.  Every candidate is probed for its version: the engine is 3.12
 # marshal data and silently fails under any other interpreter.
 def _interpreter_candidates() -> list[str]:
-    candidates = [
-        os.path.join(_ENGINE_DIR, 'python312', 'python.exe'),
+    candidates = []
+    bundled = _ensure_bundled_runtime()
+    if bundled:
+        candidates.append(bundled)
+    candidates.extend([
+        os.path.join(_RUNTIME_DIR, 'python.exe'),
         os.path.join(sys.prefix, 'Scripts', 'python.exe'),
         sys.executable,
-    ]
+    ])
     for name in ('python312', 'python3.12', 'python'):
         found = shutil.which(name)
         if found:

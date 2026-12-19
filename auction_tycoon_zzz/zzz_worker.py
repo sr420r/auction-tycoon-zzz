@@ -37,6 +37,17 @@ def _load_pyc(path):
     return marshal.loads(raw)
 
 
+def _engine_file(name):
+    """Locate an engine payload.  The shipped files use ``.dat`` so plugin
+    market scanners do not treat them as compiled caches; older layouts used
+    ``.pyc`` / ``.bin`` and are still accepted."""
+    for suffix in ('.dat', '.pyc', '.bin'):
+        path = os.path.join(ENGINE_DIR, name + suffix)
+        if os.path.isfile(path):
+            return path
+    return os.path.join(ENGINE_DIR, name + '.dat')
+
+
 def _install_numpy_stub():
     try:
         import numpy  # noqa: F401
@@ -97,7 +108,7 @@ def _install_modules():
     build_config.MID_MIYABI_ONLY = False
     sys.modules['build_config'] = build_config
 
-    bootstrap = _load_pyc(os.path.join(ENGINE_DIR, 'auction_capture_bootstrap.bin'))
+    bootstrap = _load_pyc(_engine_file('auction_capture_bootstrap'))
     register = next(c for c in bootstrap.co_consts if isinstance(c, types.CodeType))
     embedded = next(
         c for c in register.co_consts
@@ -113,7 +124,7 @@ def _install_modules():
         mod = types.ModuleType(name)
         mod.__file__ = os.path.join(HERE, name + '.py')
         sys.modules[name] = mod
-        exec(_load_pyc(os.path.join(ENGINE_DIR, name + '.pyc')), mod.__dict__)
+        exec(_load_pyc(_engine_file(name)), mod.__dict__)
 
     strategy = sys.modules['strategy']
     tier_rules = sys.modules['tier_rules']

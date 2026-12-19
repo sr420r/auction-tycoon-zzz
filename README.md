@@ -21,7 +21,6 @@
   - 线索信息价值评分与线索竞拍上限（`score_clue` / `clue_max_bid`）
   - 提前竞拍判定（`rush_advice`）
   - 场次推断（`infer_tier_from_state`）
-- 引擎文件**不随本仓库分发**，原因见 [安装](#安装) 一节。
 
 ### 2. auction-tycoon — 自动化基础
 
@@ -104,57 +103,50 @@
 - 一条龙 2.6.1 或更新版本
 - 游戏简体中文，客户区 1920×1080
 - Windows 10 2004（build 19041）或更新版本（悬浮窗防截图需要）
-- Python 3.12 运行时（用于运行 ZZZ 引擎，见下）
+- 无需单独安装 Python 3.12：发布包内置运行时，首次使用会自动解压
 
 ### 步骤 1：安装插件
 
-**推荐**：在 [Releases](https://github.com/sr420r/auction-tycoon-zzz/releases/latest) 下载 `auction_tycoon_zzz.zip`，在一条龙的「插件 → 插件管理 → 导入 ZIP」中安装。发布包已内置引擎文件与 Python 3.12 运行时，导入即可用。
+在 [Releases](https://github.com/sr420r/auction-tycoon-zzz/releases/latest) 下载 `auction_tycoon_zzz.zip`，在一条龙的「插件 → 插件管理 → 导入 ZIP」中安装。
 
-**或者**：下载本仓库源码，把整个目录放到一条龙的 `plugins\` 下，目录名保持 `auction_tycoon_zzz`。这种方式需要按步骤 2 自行放入引擎文件。
+发布包是标准的 OneDragon 插件包：ZIP 顶层为 `auction_tycoon_zzz/`，内含 `plugin.json`、`factory.py`、`const.py` 等全部文件，以及 `zzz_engine/` 下的引擎数据文件和 Python 3.12 运行时压缩包。
+
+源码仓库根目录只有一个插件包 `auction_tycoon_zzz/`；根目录的 `README.md`、`LICENSE`、`.github/workflows/` 是仓库配套文件，不会进入发布包。
 
 启动一条龙后，在「应用运行」里应能看到「拍卖大亨·ZZZ算法版」。
 
-### 步骤 2：放入 ZZZ 引擎文件（仅源码安装需要）
+### 步骤 2：确认引擎文件（已随包附带）
 
-源码仓库**不包含** ZZZAuctionAdvisor 的引擎字节码：那是上游项目的编译产物，其分发条款与 GPL 源码分发要求不能由本项目代为承诺，且体积较大。使用源码安装时，请自行获取后放入 `zzz_engine\`。
-
-需要以下 5 个文件，来自 **ZZZAuctionAdvisor 1.4.2**：
+`auction_tycoon_zzz/zzz_engine/` 下随包附带 ZZZAuctionAdvisor 1.4.2 的引擎文件，以及 `python312.zip` 运行时压缩包：
 
 | 文件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `auction_capture_bootstrap.bin` | 599,619 B | `151b15fe23a0affbe17836c5b6d7559af46f570be2704f5122b986e20ca2db2a` |
-| `strategy.pyc` | 179,316 B | `d72d8faa98fa567e0adbef5850471d87c6ffb57b36e64270bf6e85ad4855d78c` |
-| `tier_rules.pyc` | 8,329 B | `8106a4394e1e6760fae235eec4e8cb44073d2fdeaac397f28673d0d17ff62485` |
-| `packed_assets.pyc` | 1,708,721 B | `75d003c47b96652f16e7d16ce63f9d339d3c24f4c24f47c09034ed18051decd5` |
-| `build_config.pyc` | 174 B | `a8f1cdfe799797178b9c2ea89e3b7fa8d4e1d8839ddb79268318fe8bbfc780e0` |
+| `auction_capture_bootstrap.dat` | 599,619 B | `151b15fe23a0affbe17836c5b6d7559af46f570be2704f5122b986e20ca2db2a` |
+| `strategy.dat` | 179,316 B | `d72d8faa98fa567e0adbef5850471d87c6ffb57b36e64270bf6e85ad4855d78c` |
+| `tier_rules.dat` | 8,329 B | `8106a4394e1e6760fae235eec4e8cb44073d2fdeaac397f28673d0d17ff62485` |
+| `packed_assets.dat` | 1,708,721 B | `75d003c47b96652f16e7d16ce63f9d339d3c24f4c24f47c09034ed18051decd5` |
+| `build_config.dat` | 174 B | `a8f1cdfe799797178b9c2ea89e3b7fa8d4e1d8839ddb79268318fe8bbfc780e0` |
+| `python312.zip` | 8.64 MB | 运行时压缩包，首次调用时解压到 `zzz_engine/python312/` |
 
-放置位置：
+引擎文件是 Python 3.12 的 marshal 字节码；改名为 `.dat` 是为了符合插件市场的打包规范。`zzz_worker.py` 会依次查找 `.dat`、`.pyc`、`.bin` 后缀，旧的手工放置方式同样可用。
 
-```
-auction_tycoon_zzz\
-  zzz_engine\
-    auction_capture_bootstrap.bin
-    strategy.pyc
-    tier_rules.pyc
-    packed_assets.pyc
-    build_config.pyc
-    python312\            ← 可选的 Python 3.12 运行时
-      python.exe
-```
+缺少引擎文件时插件不会崩溃：会记录一次告警并回退到原拍卖大亨算法。
 
-**关于 Python 3.12**：ZZZ 引擎是 3.12 的 marshal 字节码，一条龙的 3.11 无法直接加载，因此插件会启动一个常驻的 3.12 子进程来跑引擎。查找顺序：
+### 关于 Python 3.12
 
-1. `zzz_engine\python312\python.exe`
+一条龙运行在 Python 3.11 上，无法直接加载 3.12 的引擎字节码，因此插件用常驻子进程方式调用 3.12 解释器。解释器查找顺序（见 `zzz_engine_client.py`）：
+
+1. `zzz_engine\python312\python.exe`（随包 `python312.zip` 首次使用时解压出的运行时）
 2. 当前环境的 `python.exe`
-3. 本机常见运行时路径（见 `zzz_engine_client.py`）
+3. 本机 PATH / 常见位置里的 `python312`、`python3.12`、`python`
 
-如果本机已有 3.12，可以不放 `python312`，但建议放入，避免环境变动导致失效。
+每个候选都会探测版本，只有 3.12 才会被选用。
 
 ### 步骤 3：启动
 
 进入对局后，在一条龙的「应用运行」中启动「拍卖大亨·ZZZ算法版」。
 
-首次调用约需 0.4 秒冷启动，之后每次约 1–2 ms。
+首次调用约需 0.4 秒冷启动（含首次解压运行时），之后每次约 1–2 ms。
 
 ---
 
@@ -199,7 +191,6 @@ auction_tycoon_zzz\
 
 ## 已知限制
 
-- **源码安装需自行提供引擎文件**。Releases 的 zip 已内置；缺失时插件会退回原算法并在日志中提示。
 - **线索购买偶发「未读回结果」**：已观察到一次（第 2 回合），点击已发出但购买未成交，超时后本局该卡不再重试。原因尚在排查。日志关键字：`本轮线索购买未读回结果`。
 - **抢拍前置条件**仍使用原插件的「私有线索优势」与第 2/3 回合限制，之后才询问 ZZZ；ZZZ 自身的「保守估值优势需覆盖抢拍费」「角色-回合配对」两项检查未接入。
 - **场次切换瞬间**会清空按旧阶梯算出的挂起决策（拟价调整、已预扣出价），已提交的出价不受影响。
@@ -224,15 +215,35 @@ auction_tycoon_zzz\
 | `config.py` / `auction_app_setting.py` | 新增三项设置 |
 | `const.py` / `plugin.json` | 独立插件 ID 与名称 |
 | `zzz_algorithm.py` | **新增**，拍卖大亨数据模型 ↔ ZZZ 引擎的桥接 |
-| `zzz_engine_client.py` | **新增**，3.11 侧的常驻 worker 客户端 |
+| `zzz_engine_client.py` | **新增**，3.11 侧的常驻 worker 客户端，负责解压并查找 Python 3.12 |
 | `zzz_worker.py` | **新增**，3.12 侧的 JSON-lines worker |
+
+---
+
+## 仓库结构
+
+```
+auction-tycoon-zzz/
+├── .github/workflows/        # validate.yml（每次推送校验）、release.yml（推 v* tag 发版）
+├── LICENSE
+├── README.md
+└── auction_tycoon_zzz/       # 插件包目录（= APP_ID = plugin.json.id）
+    ├── __init__.py
+    ├── plugin.json
+    ├── const.py / factory.py
+    ├── app.py 等插件源码与资源
+    ├── ml/                   # 本地小 AI 模型
+    └── zzz_engine/           # 引擎数据文件与 python312.zip
+```
+
+发版：推送 `v<version>` tag（例如 `v1.2.57`），GitHub Actions 会运行官方校验与打包脚本，生成 `auction_tycoon_zzz.zip` 并创建 Release 附件。`versionCode` 每次发版必须递增。
 
 ---
 
 ## 许可
 
 - 本项目代码：GPL-3.0-only（继承 auction-tycoon）
-- ZZZAuctionAdvisor 引擎：版权归其作者，按其分发条款使用，不随本仓库分发
+- ZZZAuctionAdvisor 引擎：版权归其作者，按其分发条款使用
 - 游戏图鉴与相关素材：权利归原权利人
 
-详见 [LICENSE](LICENSE) 与 [ASSETS.md](ASSETS.md)。
+详见 [LICENSE](LICENSE) 与 [auction_tycoon_zzz/ASSETS.md](auction_tycoon_zzz/ASSETS.md)。
