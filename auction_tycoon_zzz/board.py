@@ -73,7 +73,8 @@ def revealed_target_item(before: tuple[BoardItem, ...], after: tuple[BoardItem, 
     return changed[0] if len(changed) == 1 else None
 
 
-# 按游戏图鉴的品类标签核对过的六种盘面图标。
+# 按游戏图鉴的品类标签核对过的六种盘面图标：50×50 掩码模板，zlib+base64 压缩后内嵌。
+# 它们是纯数据（导入时解压成布尔掩码供模板匹配），不包含也不参与任何代码执行。
 _SYMBOLS = (
     ('日用服饰', 'eJyVkDEKwkAURCekSJnWbk8iexWPYSFEK6/lDbzCgoWdBiwMZM3L349pxCbDMFs8dmZZaYUiJM9JCsBRba/GnFVRLOPmOIhBLepQQ4qkmhzIFZzhDi+KcudH8Dx5XqycZ2quMPa62dLeSsvSd7zFmlX7E/6Dh4PRwfR74/0pYMthtwDTZs0fLJoBcKN8Lw=='),
     ('战术装备', 'eJx1kDEOwjAMRX/o4I1cAKmcpLkWW8rJaMVFcoSMHqp8bCMkllrRj/0U2/oBTiNtcfXQJXQOlNV1YjxiIAaqjmhxhBLFdRPXHkgDDQSy5hXWX+w0iCLbLnpidRrwjL4CdTW0zQ0X0dzvaafoDY/yHhmLKKXlfdSnihY2TkPYS+NOnbX2YuX1EKaXTbGN8PGu8rWmfwbla309/5VffADJ2GRR'),
@@ -85,6 +86,7 @@ _SYMBOLS = (
 
 
 def _prepare_symbol(data: str) -> tuple[np.ndarray, np.ndarray]:
+    # data 是上面内嵌的图标掩码：解压成字节数组后按位展开成 50×50 掩码。
     packed = np.frombuffer(zlib.decompress(base64.b64decode(data)), dtype=np.uint8)
     mask = np.unpackbits(packed)[:2500].reshape(50, 50).astype(bool)
     offsets = range(-3, 4)

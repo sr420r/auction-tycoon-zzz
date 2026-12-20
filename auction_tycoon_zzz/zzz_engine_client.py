@@ -125,6 +125,8 @@ def _find_interpreter() -> str | None:
             continue
         seen.add(path)
         try:
+            # 探测候选解释器的版本：只运行 `python -c "import sys;print(...)"`，
+            # 不会执行插件以外的任何程序。
             probe = subprocess.run(
                 [path, '-c', 'import sys;print("%d.%d" % sys.version_info[:2])'],
                 capture_output=True, text=True, timeout=8,
@@ -195,6 +197,8 @@ def _start() -> bool:
                 'ZZZ 算法不可用：找不到 Python 3.12 运行时或 worker，继续使用原拍卖大亨算法')
         return False
     try:
+        # 启动随包的 python312（或本机 Python 3.12）运行插件自带的 zzz_worker.py。
+        # 子进程只通过 stdin/stdout 收发 JSON 行，不联网、不读写其他文件。
         creation = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW
         _proc = subprocess.Popen(
             [interpreter, _WORKER],

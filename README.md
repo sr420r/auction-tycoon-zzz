@@ -229,6 +229,19 @@
 - **引擎加载**：随包引擎文件是上游 ZZZAuctionAdvisor 1.4.2 的编译产物（上游未公开源码），带标准 `.pyc` 头，由 `importlib.machinery.SourcelessFileLoader` 导入——这正是 `import` 加载已编译模块时使用的机制。插件源码里没有 `marshal`、`exec`、`eval`。
 - **运行时**：`python312_part1.zip` / `python312_part2.zip` 是官方 Python 3.12.14 运行时（不含任何第三方包），各自小于 8 MB，首次使用时解压到插件自己的 `zzz_engine/python312/` 目录。
 - **网络**：插件不发起任何网络请求，`risk` 未申报 `network`。
+- **内嵌数据**：`board.py` 里六段 base64+zlib 字符串是六种品类图标的 50×50 掩码模板（取自游戏图鉴），导入时解压成布尔掩码供模板匹配，是纯数据，不包含也不参与任何代码执行。
+
+### 风险标签与实际行为
+
+| 标签 | 插件里对应的行为 |
+| --- | --- |
+| `automation` | 自动点击加价、抢拍、购买线索等模拟操作 |
+| `ocr` | 用一条龙自带的 OCR 读取盘面与线索文字 |
+| `filesystem` | 读写插件数据目录（对局记录、结算样本、裁图）与插件自身目录（首次解压运行时） |
+| `process` | 启动随包 Python 3.12（或本机 3.12）子进程运行 `zzz_worker.py`；悬浮窗用 Win32 接口读取游戏窗口位置并置顶自己的面板 |
+| `yolo` | `local_ai.py` 用 onnxruntime 加载随包 ONNX 模型，做已揭示藏品的视觉识别与估值校准 |
+
+未申报 `network`、`account`、`clipboard`：插件不发起网络请求，不涉及账号凭据，不读写系统剪贴板。
 
 ---
 
@@ -248,7 +261,7 @@ auction-tycoon-zzz/
     └── zzz_engine/           # 引擎 .dat 文件与 python312_part1/2.zip
 ```
 
-发版：推送 `v<version>` tag（例如 `v1.2.58`），GitHub Actions 会运行官方校验与打包脚本，生成 `auction_tycoon_zzz.zip` 并创建 Release 附件。`versionCode` 每次发版必须递增。
+发版：推送 `v<version>` tag（例如 `v1.2.59`），GitHub Actions 会运行官方校验与打包脚本，生成 `auction_tycoon_zzz.zip` 并创建 Release 附件。`versionCode` 每次发版必须递增。
 
 ---
 
