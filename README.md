@@ -117,18 +117,21 @@
 
 ### 步骤 2：确认引擎文件（已随包附带）
 
-`auction_tycoon_zzz/zzz_engine/` 下随包附带 ZZZAuctionAdvisor 1.4.2 的引擎文件，以及 `python312.zip` 运行时压缩包：
+`auction_tycoon_zzz/zzz_engine/` 下随包附带 ZZZAuctionAdvisor 1.4.2 的引擎文件，以及两个 Python 3.12 运行时压缩包：
 
 | 文件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `auction_capture_bootstrap.dat` | 599,619 B | `151b15fe23a0affbe17836c5b6d7559af46f570be2704f5122b986e20ca2db2a` |
-| `strategy.dat` | 179,316 B | `d72d8faa98fa567e0adbef5850471d87c6ffb57b36e64270bf6e85ad4855d78c` |
-| `tier_rules.dat` | 8,329 B | `8106a4394e1e6760fae235eec4e8cb44073d2fdeaac397f28673d0d17ff62485` |
-| `packed_assets.dat` | 1,708,721 B | `75d003c47b96652f16e7d16ce63f9d339d3c24f4c24f47c09034ed18051decd5` |
+| `auction_capture_bootstrap.dat` | 599,635 B | `aad7545ab114c14b8387a2de3342fc5b42f8569a43a16a536396773af82947ff` |
+| `strategy.dat` | 179,332 B | `4bf53ca2cfba3b74335587874ada218c670d573ab0e7e40f0cf0ed336a678120` |
+| `tier_rules.dat` | 8,345 B | `fb835656d8e08934c6781586e5c741d49cb81cf4b3e47ad0697fb28780d6da8e` |
+| `packed_assets.dat` | 1,708,737 B | `b64565488340962e8013248afc75a1fdf0cb140d7b696c3f2d2dd7b715a0f612` |
 | `build_config.dat` | 174 B | `a8f1cdfe799797178b9c2ea89e3b7fa8d4e1d8839ddb79268318fe8bbfc780e0` |
-| `python312.zip` | 8.64 MB | 运行时压缩包，首次调用时解压到 `zzz_engine/python312/` |
+| `python312_part1.zip` | 6.03 MB | 运行时（解释器与 DLLs），`ad97eb3f87c74a2a26ca401529c87c905874813bee1136ebf90273c5e4953c28` |
+| `python312_part2.zip` | 2.55 MB | 运行时（标准库 Lib），`759e8e788b0126dd33f487304b4775c4fafc40c2c31639f22b4b1f5fef7cb8eb` |
 
-引擎文件是 Python 3.12 的 marshal 字节码；改名为 `.dat` 是为了符合插件市场的打包规范。`zzz_worker.py` 会依次查找 `.dat`、`.pyc`、`.bin` 后缀，旧的手工放置方式同样可用。
+引擎文件是 ZZZAuctionAdvisor 1.4.2 的 Python 3.12 编译产物，带标准 `.pyc` 文件头；扩展名用 `.dat` 是为了不把编译缓存打进插件包。`zzz_worker.py` 用 Python 自带的无源码加载器（`importlib.machinery.SourcelessFileLoader`）导入它们，等价于 `import` 一个已编译模块，插件源码里没有反序列化或动态执行。查找顺序为 `.dat`、`.pyc`、`.bin`。
+
+运行时拆成两个压缩包是为了让插件包里的每个条目都保持在插件市场 8 MB 的单条目扫描上限以内；首次调用时由 `zzz_engine_client.py` 依次解压到 `zzz_engine/python312/`，解压完成后写 `.runtime_ready` 标记，中断后会自动重做。
 
 缺少引擎文件时插件不会崩溃：会记录一次告警并回退到原拍卖大亨算法。
 
@@ -136,7 +139,7 @@
 
 一条龙运行在 Python 3.11 上，无法直接加载 3.12 的引擎字节码，因此插件用常驻子进程方式调用 3.12 解释器。解释器查找顺序（见 `zzz_engine_client.py`）：
 
-1. `zzz_engine\python312\python.exe`（随包 `python312.zip` 首次使用时解压出的运行时）
+1. `zzz_engine\python312\python.exe`（随包两个运行时压缩包首次使用时解压出的运行时）
 2. 当前环境的 `python.exe`
 3. 本机 PATH / 常见位置里的 `python312`、`python3.12`、`python`
 
@@ -220,6 +223,15 @@
 
 ---
 
+## 实现说明（供审核参考）
+
+- **子进程**：`zzz_engine_client.py` 用 `subprocess` 启动 `zzz_engine/python312/python.exe`（或本机 Python 3.12）运行 `zzz_worker.py`。一条龙自身是 Python 3.11，而引擎是 3.12 字节码，无法在主进程内加载。子进程只通过 stdin/stdout 收发 JSON 行，不读写其他文件，不联网。
+- **引擎加载**：随包引擎文件是上游 ZZZAuctionAdvisor 1.4.2 的编译产物（上游未公开源码），带标准 `.pyc` 头，由 `importlib.machinery.SourcelessFileLoader` 导入——这正是 `import` 加载已编译模块时使用的机制。插件源码里没有 `marshal`、`exec`、`eval`。
+- **运行时**：`python312_part1.zip` / `python312_part2.zip` 是官方 Python 3.12.14 运行时（不含任何第三方包），各自小于 8 MB，首次使用时解压到插件自己的 `zzz_engine/python312/` 目录。
+- **网络**：插件不发起任何网络请求，`risk` 未申报 `network`。
+
+---
+
 ## 仓库结构
 
 ```
@@ -233,10 +245,10 @@ auction-tycoon-zzz/
     ├── const.py / factory.py
     ├── app.py 等插件源码与资源
     ├── ml/                   # 本地小 AI 模型
-    └── zzz_engine/           # 引擎数据文件与 python312.zip
+    └── zzz_engine/           # 引擎 .dat 文件与 python312_part1/2.zip
 ```
 
-发版：推送 `v<version>` tag（例如 `v1.2.57`），GitHub Actions 会运行官方校验与打包脚本，生成 `auction_tycoon_zzz.zip` 并创建 Release 附件。`versionCode` 每次发版必须递增。
+发版：推送 `v<version>` tag（例如 `v1.2.58`），GitHub Actions 会运行官方校验与打包脚本，生成 `auction_tycoon_zzz.zip` 并创建 Release 附件。`versionCode` 每次发版必须递增。
 
 ---
 

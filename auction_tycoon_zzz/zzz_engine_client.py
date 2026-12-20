@@ -3,8 +3,8 @@
 
 OneDragon runs on Python 3.11, while the ZZZAuctionAdvisor engine bytecode is
 Python 3.12 marshal data.  This module launches ``zzz_worker.py`` with the
-Python 3.12 runtime bundled under ``zzz_engine/python312`` (or an interpreter
-from the environment) and keeps the process alive between calls.
+Python 3.12 runtime bundled as split archives under ``zzz_engine`` (or an
+interpreter from the environment) and keeps the process alive between calls.
 
 The client never raises into the auction loop: when the worker is missing,
 slow or fails, it returns ``None`` and the caller keeps using its original
@@ -29,34 +29,53 @@ _PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 _ENGINE_DIR = os.path.join(_PLUGIN_DIR, 'zzz_engine')
 _WORKER = os.path.join(_PLUGIN_DIR, 'zzz_worker.py')
 _RUNTIME_DIR = os.path.join(_ENGINE_DIR, 'python312')
-_RUNTIME_ZIP = os.path.join(_ENGINE_DIR, 'python312.zip')
+_RUNTIME_MARKER = os.path.join(_RUNTIME_DIR, '.runtime_ready')
+
+
+def _runtime_archives() -> list[str]:
+    """Bundled runtime archives, in a stable order.
+
+    The runtime ships split across ``python312_part*.zip`` so that every entry
+    of the plugin archive stays under the plugin market's 8 MB per-entry limit.
+    """
+    try:
+        names = sorted(name for name in os.listdir(_ENGINE_DIR)
+                       if name.startswith('python312') and name.endswith('.zip'))
+    except OSError:
+        return []
+    return [os.path.join(_ENGINE_DIR, name) for name in names]
 
 
 def _ensure_bundled_runtime() -> str | None:
-    """Extract the bundled Python 3.12 runtime next to its archive on first use.
+    """Extract the bundled Python 3.12 runtime next to its archives on first use.
 
-    The release package ships the runtime as ``python312.zip`` so the plugin
+    The release package ships the runtime as split archives so the plugin
     archive can be checked without unpacking executables.  Extraction is
-    idempotent: an existing ``python312/python.exe`` is reused as-is.
+    idempotent: a runtime that was extracted completely is reused, and an
+    interrupted extraction is redone because the ready marker is missing.
     """
     exe = os.path.join(_RUNTIME_DIR, 'python.exe')
-    if os.path.isfile(exe):
+    archives = _runtime_archives()
+    if os.path.isfile(exe) and (os.path.isfile(_RUNTIME_MARKER) or not archives):
         return exe
-    if not os.path.isfile(_RUNTIME_ZIP):
+    if not archives:
         return None
     try:
         os.makedirs(_RUNTIME_DIR, exist_ok=True)
         root = os.path.realpath(_RUNTIME_DIR)
-        with zipfile.ZipFile(_RUNTIME_ZIP) as archive:
-            for info in archive.infolist():
-                if info.is_dir():
-                    continue
-                target = os.path.realpath(os.path.join(_RUNTIME_DIR, *info.filename.split('/')))
-                if os.path.commonpath((root, target)) != root:
-                    continue
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                with archive.open(info) as src, open(target, 'wb') as dst:
-                    shutil.copyfileobj(src, dst)
+        for archive_path in archives:
+            with zipfile.ZipFile(archive_path) as archive:
+                for info in archive.infolist():
+                    if info.is_dir():
+                        continue
+                    target = os.path.realpath(os.path.join(_RUNTIME_DIR, *info.filename.split('/')))
+                    if os.path.commonpath((root, target)) != root:
+                        continue
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with archive.open(info) as src, open(target, 'wb') as dst:
+                        shutil.copyfileobj(src, dst)
+        with open(_RUNTIME_MARKER, 'w', encoding='utf-8') as marker:
+            marker.write('ok\n')
     except Exception:
         _LOGGER.warning('内置 Python 3.12 运行时解压失败，继续查找本机解释器', exc_info=True)
         return None

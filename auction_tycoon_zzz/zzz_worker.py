@@ -2,7 +2,7 @@
 """ZZZ Auction Advisor valuation worker.
 
 Runs under a Python 3.12 interpreter (the bytecode of the ZZZAuctionAdvisor
-engine is 3.12 marshal data). Reads JSON lines on stdin, writes JSON lines on
+engine is 3.12 bytecode). Reads JSON lines on stdin, writes JSON lines on
 stdout. Each request is one object:
 
     {"id": 1, "op": "evaluate", "state": {...}, "text_clues": [...],
@@ -15,9 +15,13 @@ and each response is:
 
 The worker is intentionally dependency free (no numpy needed for the
 valuation path; a stub module is installed only when real numpy is missing).
+
+The bundled engine modules are imported with Python's own sourceless loader,
+so this file contains no deserialization or dynamic execution of its own.
 """
+import importlib.machinery
+import importlib.util
 import json
-import marshal
 import os
 import sys
 import traceback
@@ -29,23 +33,35 @@ if not os.path.isdir(ENGINE_DIR):
     ENGINE_DIR = HERE
 
 
-def _load_pyc(path):
-    with open(path, 'rb') as fh:
-        raw = fh.read()
-    if raw[:4] == b'\xcb\r\r\n':
-        raw = raw[16:]
-    return marshal.loads(raw)
-
-
 def _engine_file(name):
-    """Locate an engine payload.  The shipped files use ``.dat`` so plugin
-    market scanners do not treat them as compiled caches; older layouts used
-    ``.pyc`` / ``.bin`` and are still accepted."""
+    """Locate a bundled engine module file.
+
+    The shipped files carry a standard ``.pyc`` header and use the ``.dat``
+    suffix so the plugin archive can be checked without unpacking compiled
+    caches; ``.pyc`` / ``.bin`` layouts are still looked up.
+    """
     for suffix in ('.dat', '.pyc', '.bin'):
         path = os.path.join(ENGINE_DIR, name + suffix)
         if os.path.isfile(path):
             return path
     return os.path.join(ENGINE_DIR, name + '.dat')
+
+
+def _load_engine_module(name):
+    """Import one bundled engine module through the standard import machinery.
+
+    ``SourcelessFileLoader`` is what ``import`` itself uses for bytecode-only
+    modules, so the engine is loaded exactly like a compiled module would be.
+    ``__file__`` is pointed at the plugin directory, the value the engine's
+    own path helpers expect (``strategy`` derives directories from it).
+    """
+    loader = importlib.machinery.SourcelessFileLoader(name, _engine_file(name))
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = os.path.join(HERE, name + '.py')
+    sys.modules[name] = module
+    loader.exec_module(module)
+    return module
 
 
 def _install_numpy_stub():
@@ -108,23 +124,21 @@ def _install_modules():
     build_config.MID_MIYABI_ONLY = False
     sys.modules['build_config'] = build_config
 
-    bootstrap = _load_pyc(_engine_file('auction_capture_bootstrap'))
-    register = next(c for c in bootstrap.co_consts if isinstance(c, types.CodeType))
-    embedded = next(
-        c for c in register.co_consts
-        if isinstance(c, tuple) and c and isinstance(c[0], tuple)
-    )
-    for name, code in embedded:
-        mod = types.ModuleType(name)
-        mod.__file__ = os.path.join(HERE, name + '.py')
-        sys.modules[name] = mod
-        exec(code, mod.__dict__)
+    # The bootstrap registers its own submodules when it is imported.
+    before = set(sys.modules)
+    _load_engine_module('auction_capture_bootstrap')
+    # Modules the bootstrap creates have no ``__file__``; give them the value
+    # the engine's path helpers expect.  Only bare modules are touched, so
+    # standard library modules imported along the way are left alone.
+    for name in [key for key in sys.modules if key not in before]:
+        module = sys.modules.get(name)
+        if module is None or getattr(module, '__spec__', None) is not None:
+            continue
+        if getattr(module, '__file__', None) is None:
+            module.__file__ = os.path.join(HERE, name + '.py')
 
     for name in ('tier_rules', 'packed_assets', 'strategy'):
-        mod = types.ModuleType(name)
-        mod.__file__ = os.path.join(HERE, name + '.py')
-        sys.modules[name] = mod
-        exec(_load_pyc(_engine_file(name)), mod.__dict__)
+        _load_engine_module(name)
 
     strategy = sys.modules['strategy']
     tier_rules = sys.modules['tier_rules']

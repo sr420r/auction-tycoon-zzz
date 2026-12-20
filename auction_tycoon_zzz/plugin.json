@@ -1,8 +1,8 @@
 {
   "id": "auction_tycoon_zzz",
   "name": "拍卖大亨·ZZZ算法版",
-  "version": "1.2.57",
-  "versionCode": 67,
+  "version": "1.2.58",
+  "versionCode": 68,
   "summary": "拍卖大亨插件衍生版：沿用原盘面/OCR/自动化流程，估值与限价改用 ZZZAuctionAdvisor 1.4.2 引擎，随包附带引擎与 Python 3.12 运行时。",
   "author": {
     "name": "sr420r",

@@ -15,7 +15,7 @@ Thumbs.db
 # 打包输出
 dist/
 
-# 首次运行时从 python312.zip 解压出的运行时目录
+# 首次运行时从 python312_part*.zip 解压出的运行时目录
 auction_tycoon_zzz/zzz_engine/python312/
 
 # ZZZ 引擎的历史记录（运行时数据）
