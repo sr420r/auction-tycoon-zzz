@@ -1,6 +1,6 @@
 # 拍卖大亨 · ZZZ 算法版
 
-绝区零一条龙（OneDragon）的拍卖大亨插件衍生版：沿用原插件的盘面识别、OCR、线索读取与自动化流程，把**估值、终拍限价、抢拍判定、线索信息价值**全部换成 [ZZZAuctionAdvisor](https://github.com/YuFeng049/zzz-auction-advisor) 的引擎来计算。
+绝区零一条龙（OneDragon）的拍卖大亨插件衍生版：**通过识别游戏窗口里的棋盘和线索，估算整箱价值、价格区间和出价上限，推荐线索及竞拍预算**。沿用原插件的盘面识别、OCR、线索读取与自动化流程，把**估值、终拍限价、抢拍判定、线索信息价值**全部换成 [ZZZAuctionAdvisor](https://github.com/YuFeng049/zzz-auction-advisor) 的引擎来计算。
 
 原插件：[auction-tycoon](https://github.com/yyRobin1134/auction-tycoon) by yyRobin1134（GPL-3.0）
 
